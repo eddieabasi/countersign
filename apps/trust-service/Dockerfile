@@ -1,7 +1,7 @@
 # Countersign trust service.
-# Build context: the REPOSITORY ROOT (pnpm workspace). On Railway, set the service variable
-#   RAILWAY_DOCKERFILE_PATH=apps/trust-service/Dockerfile
-# Local build: docker build -f apps/trust-service/Dockerfile .
+# Build context: the REPOSITORY ROOT (pnpm workspace).
+#   Render: configured by /render.yaml (dockerContext: ., dockerfilePath: ./apps/trust-service/Dockerfile)
+#   Local:  docker build -f apps/trust-service/Dockerfile .
 
 FROM node:22-slim AS deps
 ENV CI=true

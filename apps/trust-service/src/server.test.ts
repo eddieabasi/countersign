@@ -38,6 +38,15 @@ describe('config', () => {
     expect(loadConfig({ PORT: '8080', TRUST_SERVICE_PORT: '4000' }).TRUST_SERVICE_PORT).toBe(4000);
   });
 
+  it("defaults the public URL to Render's RENDER_EXTERNAL_URL", () => {
+    const url = 'https://countersign-trust-service.onrender.com';
+    expect(loadConfig({ RENDER_EXTERNAL_URL: url }).TRUST_SERVICE_PUBLIC_URL).toBe(url);
+    expect(
+      loadConfig({ RENDER_EXTERNAL_URL: url, TRUST_SERVICE_PUBLIC_URL: 'https://x.example' })
+        .TRUST_SERVICE_PUBLIC_URL,
+    ).toBe('https://x.example');
+  });
+
   it('treats empty strings as unset', () => {
     expect(loadConfig({ ANCHOR_WALLET_EXPORT_PATH: '' }).ANCHOR_WALLET_EXPORT_PATH).toBeUndefined();
   });

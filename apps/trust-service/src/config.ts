@@ -55,6 +55,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, cwd = process.c
   const cleaned = Object.fromEntries(Object.entries(env).filter(([, v]) => v !== ''));
   // Railway (and most hosts) inject PORT; it wins unless TRUST_SERVICE_PORT is set explicitly.
   if (cleaned.PORT && !cleaned.TRUST_SERVICE_PORT) cleaned.TRUST_SERVICE_PORT = cleaned.PORT;
+  // Render provides the service's public https URL.
+  if (cleaned.RENDER_EXTERNAL_URL && !cleaned.TRUST_SERVICE_PUBLIC_URL) {
+    cleaned.TRUST_SERVICE_PUBLIC_URL = cleaned.RENDER_EXTERNAL_URL;
+  }
   const parsed = ConfigSchema.safeParse(cleaned);
   if (!parsed.success) {
     throw new Error(`Invalid configuration:\n${z.prettifyError(parsed.error)}`);

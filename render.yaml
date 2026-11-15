@@ -1,0 +1,40 @@
+# Render Blueprint — Countersign trust service + Postgres, both on FREE plans.
+# Dashboard: New → Blueprint → select this repo and branch. Render prompts for every
+# `sync: false` value (paste the anchor key there; never commit it).
+# Spec: https://render.com/docs/blueprint-spec
+#
+# `plan: free` is set explicitly on purpose: a database without `plan` defaults to the paid
+# 0.1c-256mb instance. Web service and database share a region because free web services can
+# only reach Render Postgres over the private network in the same region.
+
+services:
+  - type: web
+    name: countersign-trust-service
+    runtime: docker
+    plan: free
+    region: frankfurt
+    branch: phase-1-onboarding
+    dockerContext: .
+    dockerfilePath: ./apps/trust-service/Dockerfile
+    healthCheckPath: /healthz
+    autoDeployTrigger: commit
+    envVars:
+      - key: CONCORDIUM_NETWORK
+        value: testnet
+      - key: DATABASE_URL
+        fromDatabase:
+          name: countersign-db
+          property: connectionString
+      # The console still runs on the developer's machine; update when the web app is deployed.
+      - key: WEB_PUBLIC_URL
+        value: http://localhost:3000
+      # Contents of the Browser Wallet `.export` file for the anchoring account (testnet only).
+      - key: ANCHOR_WALLET_EXPORT_JSON
+        sync: false
+
+databases:
+  - name: countersign-db
+    plan: free
+    region: frankfurt
+    databaseName: countersign
+    user: countersign
