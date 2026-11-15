@@ -20,7 +20,7 @@ const ConfigSchema = z.object({
 
   AGENT_REGISTRY_API_URL: z.url().default('https://agent-registry-mcp.concordium.com'),
   ANCHOR_WALLET_EXPORT_PATH: z.string().min(1).optional(),
-  /** Hosted deploys (Railway): the wallet export file's JSON content, stored as a secret variable. */
+  /** Hosted deploys (Render): the wallet export file's JSON content, stored as a secret variable. */
   ANCHOR_WALLET_EXPORT_JSON: z.string().min(1).optional(),
 
   TRUST_SERVICE_PORT: z.coerce.number().int().positive().default(4000),
@@ -53,7 +53,7 @@ export function findRepoRoot(start: string): string {
  */
 export function loadConfig(env: NodeJS.ProcessEnv = process.env, cwd = process.cwd()): Config {
   const cleaned = Object.fromEntries(Object.entries(env).filter(([, v]) => v !== ''));
-  // Railway (and most hosts) inject PORT; it wins unless TRUST_SERVICE_PORT is set explicitly.
+  // Render (and most hosts) inject PORT; it wins unless TRUST_SERVICE_PORT is set explicitly.
   if (cleaned.PORT && !cleaned.TRUST_SERVICE_PORT) cleaned.TRUST_SERVICE_PORT = cleaned.PORT;
   // Render provides the service's public https URL.
   if (cleaned.RENDER_EXTERNAL_URL && !cleaned.TRUST_SERVICE_PUBLIC_URL) {

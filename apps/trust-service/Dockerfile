@@ -26,5 +26,5 @@ COPY apps/trust-service/src apps/trust-service/src
 COPY apps/trust-service/drizzle apps/trust-service/drizzle
 WORKDIR /app/apps/trust-service
 USER node
-# Listens on $PORT (Railway) or TRUST_SERVICE_PORT; migrations run on startup.
+# Listens on $PORT (Render: 10000) or TRUST_SERVICE_PORT; migrations run on startup.
 CMD ["node", "--import", "tsx", "src/index.ts"]
