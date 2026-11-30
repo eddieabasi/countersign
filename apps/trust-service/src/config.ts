@@ -19,12 +19,22 @@ const ConfigSchema = z.object({
   CIS8_CONTRACT_SUBINDEX: z.coerce.number().int().nonnegative().default(0),
 
   AGENT_REGISTRY_API_URL: z.url().default('https://agent-registry-mcp.concordium.com'),
+  /** `chain` reads CIS-8004 over gRPC. `hosted` is the dev fallback when gRPC is unreachable. */
+  REGISTRY_SOURCE: z.enum(['chain', 'hosted']).default('chain'),
   ANCHOR_WALLET_EXPORT_PATH: z.string().min(1).optional(),
 
   TRUST_SERVICE_PORT: z.coerce.number().int().positive().default(4000),
+  TRUST_SERVICE_PUBLIC_URL: z.url().default('http://localhost:4000'),
+  PUBLIC_APP_URL: z.url().default('http://localhost:3000'),
   DATABASE_URL: z.string().optional(),
   REDIS_URL: z.string().optional(),
   VERDICT_CACHE_TTL_SECONDS: z.coerce.number().int().positive().default(30),
+  PROOF_SESSION_TTL_SECONDS: z.coerce.number().int().positive().default(900),
+  CONSOLE_TOKEN_TTL_SECONDS: z.coerce
+    .number()
+    .int()
+    .positive()
+    .default(12 * 60 * 60),
 });
 
 export type Config = z.infer<typeof ConfigSchema>;

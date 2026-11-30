@@ -4,9 +4,27 @@ Running record of what was verified, what changed from `CLAUDE.md`, and why. New
 
 ---
 
-## Phase 1 — Merchant onboarding (target: checkpoint 2026-11-22)
+## Phase 1 — Merchant onboarding (code landed 2026-11-30)
 
-Status: **plan only — awaiting sign-off.** See the bottom of this file for the checklist.
+Status: **console and trust-service routes implemented.** A real wallet presentation has still not been verified on testnet (the spike left that for the first console run), and `CONCORDIUM_INTEGRATION=1` was not executed from this environment because gRPC port 20000 is blocked here (B1) and the anchor export is not on this machine.
+
+### Confirmed package APIs (read 2026-11-30, versions unchanged from the pins above)
+
+- `@concordium/wallet-connectors@0.9.0` — `BrowserWalletConnector.create(delegate)` then `connect()`. The generic `WalletConnection` interface still has no V1 proof method. `BrowserWalletConnector.client` is the Browser Wallet `WalletApi`, and `requestVerifiablePresentationV1(request)` is on helpers **3.3.0** (added in 3.2.0). The connector's own dependency is `browser-wallet-api-helpers@3.3.0-alpha.0`, which has the same method. npm `latest` is now 0.10.0; we stayed on the pin.
+- `@concordium/verification-web-ui@0.2.1` — `new ConcordiumVerificationWebUI({ network: 'testnet', projectId, metadata })`, `renderUIModals()`, `sendPresentationRequest(request, topic)`. Events are `window` `CustomEvent`s named **`verification-web-ui-event`** with `detail: { type, data }` (`session_approved`, `presentation_received`, `error`). The README's event name (`@concordium/verification-web-ui-event`) and the d.ts example (`concordium-verification-event`) do not match the published bundle. `sendPresentationRequest` is typed as `{ challenge, credentialSubject }` but the implementation spreads that object into WalletConnect params for `request_verifiable_presentation_v1` and falls back to the v0 method. The console passes the anchored `ConcordiumVerificationRequestV1` JSON, which is what the wallet needs. The package's own `engines` field says Node `>=24`; we load it only in the browser (Next on Node 22).
+- `@concordium/browser-wallet-api-helpers@3.3.0` — `requestVerifiablePresentationV1(request): Promise<VerifiablePresentationV1>`.
+
+WalletConnect is a separate session from the Browser Wallet connector, owned by verification-web-ui, so we do not also construct `WalletConnectConnector` (that would open a second sign client). Browser Wallet connect and its proof call go through wallet-connectors.
+
+### Decisions added in Phase 1
+
+- **D12 — Account ownership includes aliases.** `AccountAddress.equals` does not treat aliases as the same account. Linking uses `AccountAddress.isAlias`, which compares the 29-byte account id.
+- **D13 — Registry source is explicit.** `REGISTRY_SOURCE=chain` (default) reads CIS-8004 over gRPC. `REGISTRY_SOURCE=hosted` is the dev-only fallback for machines that cannot reach port 20000. A chain failure does not silently switch to the hosted service. Both paths fail closed, and the card hash is always computed by us from the card bytes, not taken from the hosted `hash_matches_on_chain` flag.
+- **D14 — Nothing from the presentation is stored except an allow-listed country code.** `proof-verify` keeps `countryOfResidence` when it is an ISO alpha-2 code. The presentation JSON, the audit-record body and the raw API key are not written. Session tokens and API keys are stored as SHA-256. The token from `proof-verify` is the bearer for `POST /agents`.
+- **D15 — `GET /healthz` is ready only when Postgres and Redis both answer.** Missing configuration is `unconfigured` and HTTP 503. The process still starts so the misconfiguration is visible.
+- **D16 — Demo wallet is not a bypass.** `NEXT_PUBLIC_ALLOW_DEMO_WALLET=1` shows a button that fills a public testnet address so Playwright can walk the console. The trust service still runs `verifyWithNode` on whatever presentation it is given. The button is off unless the env var is set.
+
+`receipt` and `report` tables are created with the Phase 1 migration and are not written yet. LEI verification is not implemented; onboarding always records `verification_method = individual`.
 
 ---
 
@@ -206,38 +224,40 @@ pnpm spike:anchor               # --dry-run to skip submission
 
 ---
 
-## Phase 1 plan — checklist (not started)
+## Phase 1 checklist
 
-Goal for 2026-11-22: a merchant connects a wallet, proves identity with a ZK proof, links a registered agent and gets a verify link, a widget snippet and an API key, end to end on testnet.
+Goal: a merchant connects a wallet, proves identity with a ZK proof, links a registered agent and gets a verify link, a widget snippet and an API key. The code path is in place. The live testnet walk still needs the prerequisites below.
 
 **Prerequisites (user)**
 
 - [x] Anchoring service account `.export` (B2), funded with Request CCD — `3k3MRAXGqgS8b6FCa2MjX5adcowmf1LhEnd8xfHT4J7Jnse3k4`
-- [ ] Reown (WalletConnect) project id
+- [ ] Reown (WalletConnect) project id — until then the Phone button stays disabled; Browser Wallet does not need it
 - [ ] A merchant persona wallet with a testnet identity (Browser Wallet or Concordium ID app) to produce real proofs
 - [ ] A place where gRPC works for integration runs (B1): a laptop, or an early container deploy
 
 **Trust service**
 
-- [ ] Drizzle schema + migrations: `merchant`, `agent`, `receipt`, `report` (as in the brief), plus `verification_session` (pending request JSON, nonce, expiry, status) and `api_key` (hashed)
-- [ ] Postgres + Redis wiring, `/healthz` checks both
-- [ ] `RegistrySource` interface: `chain` (gRPC, default) and `hosted` (dev-only fallback for B1), both fail closed
-- [ ] `POST /merchants/proof-request`: build claims → `createAndAnchor` → store session → return request JSON
-- [ ] `POST /merchants/proof-verify`: `verifyWithNode` → `VerificationAuditRecordV1.createAndAnchor` → store revealed attributes only + audit record ref → upsert merchant
-- [ ] `POST /agents`: parse badge → read registry → require Active + card hash match + **on-chain owner = merchant's verified account** → store channels → issue verify link, widget snippet, API key (shown once, stored hashed)
-- [ ] Unit tests: proof-verify outcome mapping, `/agents` ownership/status/hash rules (mocked registry)
+- [x] Drizzle schema + migration `apps/trust-service/src/db/sql/001_init.sql`: `merchant`, `agent`, `receipt`, `report`, `verification_session`, `api_key` (hashed). Apply with `pnpm db:migrate`
+- [x] Postgres + Redis wiring, `/healthz` checks both
+- [x] `RegistrySource`: `chain` (gRPC, default) and `hosted` (dev-only, `REGISTRY_SOURCE=hosted`), both fail closed
+- [x] `POST /merchants/proof-request`: claims → `createAndAnchor` → store session → return request JSON
+- [x] `POST /merchants/proof-verify`: nonce binding → `verifyWithNode` → `VerificationAuditRecordV1.createAndAnchor` → store country only + audit tx → upsert merchant → one-time session token
+- [x] `POST /agents`: bearer token → parse badge → registry checks (active, card hash, owner alias-aware) → channels → verify link, widget snippet, API key once
+- [x] `GET /registry/agents?badge=&wallet=` for the console's live checks (not the public verdict; that is Phase 2)
+- [x] Unit tests: proof outcome mapping, disclosed-attribute allow-list, `/agents` ownership/status/hash rules (mocked registry)
 
 **Web (Merchant Console)**
 
-- [ ] Read docs/types for `@concordium/wallet-connectors` 0.9.0 and `@concordium/verification-web-ui` 0.2.1 first; log the confirmed API here
-- [ ] `/console`: connect wallet (Browser Wallet + WalletConnect)
-- [ ] `/console/verify`: proof flow with `verification-web-ui` → trust service
-- [ ] `/console/agents/new`: paste a badge + choose channels (web chat, WhatsApp, Instagram, email, domain); show registry checks live
-- [ ] `/console/done`: verify link, widget `<script>` snippet, API key
-- [ ] Playwright smoke test for onboarding against a mocked trust service
+- [x] Read the 0.9.0 / 0.2.1 / 3.3.0 types and the published bundles; notes above
+- [x] `/console`: Browser Wallet (wallet-connectors) + WalletConnect (verification-web-ui). Demo account only when `NEXT_PUBLIC_ALLOW_DEMO_WALLET=1`
+- [x] `/console/verify`: anchor via the trust service, then `requestVerifiablePresentationV1` or `sendPresentationRequest`
+- [x] `/console/agents/new`: badge, channels (web, WhatsApp, Instagram, email, domain), live registry checks
+- [x] `/console/done`: verify link, widget snippet, API key (dismissable)
+- [x] Playwright smoke (`pnpm test:e2e`) against a mocked trust service, including a rejected proof and a 390px width
 
 **Integration**
 
-- [ ] `CONCORDIUM_INTEGRATION=1` test: proof-request anchors on testnet and `verifyAnchor` passes
-- [ ] Re-run spikes (a)-gRPC, (b), (c) on-chain and paste tx hashes here
-- [ ] Commit at checkpoint
+- [x] Test file `onboarding/crypto.integration.test.ts` runs only when `CONCORDIUM_INTEGRATION=1` (anchors a proof request, checks `verifyAnchor` via `createAndAnchor`)
+- [ ] That test has not been executed on a machine that can reach testnet gRPC. Run it from the laptop that ran the Phase 0 spikes and paste the tx hash here
+- [ ] Re-run spikes (a)-gRPC, (b) verify-with-a-real-presentation, (c) on-chain and paste any new tx hashes here
+- [x] Commit at the end of the phase (the 22 Nov checkpoint date had already passed)

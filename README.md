@@ -15,7 +15,7 @@ Concordium's Agent Registry (CIS-8004) and zero-knowledge identity layer, **test
 ## Layout
 
 ```
-apps/web            Next.js — Merchant Console, public Verify page (Phase 1–2)
+apps/web            Next.js — Merchant Console (`/console`); public Verify page is Phase 2
 apps/trust-service  Fastify — Verify API, MCP server, proofs, receipts (@concordium/web-sdk)
 apps/seller-agent   Reference sales agent (Phase 3)
 packages/shared     Verdict types, zod schemas, Concordium constants
@@ -31,9 +31,11 @@ Requires Node ≥ 22.12 and pnpm 10.
 pnpm install
 cp .env.example .env
 pnpm infra:up                  # Postgres + Redis (Docker)
+pnpm db:migrate                # apply apps/trust-service/src/db/sql
 pnpm --filter @countersign/trust-service dev   # http://localhost:4000/healthz
-pnpm --filter @countersign/web dev             # http://localhost:3000
+pnpm --filter @countersign/web dev             # http://localhost:3000/console
 pnpm check                     # format, lint, typecheck, test
+pnpm test:e2e                  # Playwright onboarding smoke (needs Chromium)
 ```
 
 Phase 0 spikes against testnet are described in `docs/DECISIONS.md` (`pnpm spike:registry`,
