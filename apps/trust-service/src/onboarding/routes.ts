@@ -228,7 +228,12 @@ export function registerOnboardingRoutes(
 
     const existing = await deps.store.getAgentByBadge(inspection.badge);
     if (existing) {
-      const artifacts = issueArtifacts(cfg.PUBLIC_APP_URL, inspection.badge, existing.channels);
+      const artifacts = issueArtifacts(
+        cfg.PUBLIC_APP_URL,
+        inspection.badge,
+        existing.channels,
+        cfg.TRUST_SERVICE_PUBLIC_URL,
+      );
       return reply.code(409).send({
         error: 'already_linked',
         verifyUrl: artifacts.verifyUrl,
@@ -261,7 +266,12 @@ export function registerOnboardingRoutes(
       prefix: apiKey.prefix,
       createdAt,
     });
-    const artifacts = issueArtifacts(cfg.PUBLIC_APP_URL, inspection.badge, body.data.channels);
+    const artifacts = issueArtifacts(
+      cfg.PUBLIC_APP_URL,
+      inspection.badge,
+      body.data.channels,
+      cfg.TRUST_SERVICE_PUBLIC_URL,
+    );
     return reply.code(201).send({
       agent: {
         id: agentId,

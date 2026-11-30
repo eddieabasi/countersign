@@ -139,9 +139,18 @@ export async function inspectAgent(opts: {
   };
 }
 
-export function issueArtifacts(appUrl: string, badge: string, channels: string[]) {
+export function issueArtifacts(
+  appUrl: string,
+  badge: string,
+  channels: string[],
+  trustServiceUrl: string,
+) {
   const base = appUrl.replace(/\/$/, '');
-  const verifyUrl = `${base}/verify/${badge}`;
-  const widgetSnippet = `<script src="${base}/widget.js" data-badge="${badge}" data-channels="${channels.join(',')}" async></script>`;
+  const trust = trustServiceUrl.replace(/\/$/, '');
+  const verifyUrl = `${base}/verify/${encodeURIComponent(badge)}`;
+  const channel = channels[0] ?? '';
+  const widgetSnippet =
+    `<script src="${base}/widget.js" data-badge="${badge}" data-channel="${channel}" ` +
+    `data-channels="${channels.join(',')}" data-trust="${trust}" data-verify="${verifyUrl}" async></script>`;
   return { verifyUrl, widgetSnippet };
 }

@@ -1,11 +1,12 @@
 import { and, eq, sql } from 'drizzle-orm';
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
-import { agent, apiKey, merchant, verificationSession } from './schema.ts';
+import { agent, apiKey, merchant, report, verificationSession } from './schema.ts';
 import type {
   AgentRow,
   ApiKeyRow,
   MerchantRow,
   NewMerchant,
+  ReportRow,
   SessionRow,
   SessionStatus,
   Store,
@@ -149,6 +150,10 @@ export class DrizzleStore implements Store {
 
   async insertApiKey(row: ApiKeyRow): Promise<void> {
     await this.db.insert(apiKey).values(row);
+  }
+
+  async insertReport(row: ReportRow): Promise<void> {
+    await this.db.insert(report).values(row);
   }
 }
 

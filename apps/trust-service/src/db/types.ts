@@ -45,6 +45,16 @@ export type ApiKeyRow = {
   createdAt: Date;
 };
 
+export type ReportStatus = 'open' | 'dismissed' | 'confirmed';
+
+export type ReportRow = {
+  id: string;
+  agentId: string;
+  reason: string;
+  status: ReportStatus;
+  createdAt: Date;
+};
+
 export type NewMerchant = Omit<MerchantRow, 'createdAt'> & { createdAt?: Date };
 
 export interface Store {
@@ -65,4 +75,5 @@ export interface Store {
   getAgentByBadge(badgeId: string): Promise<AgentRow | null>;
   insertAgent(row: AgentRow): Promise<void>;
   insertApiKey(row: ApiKeyRow): Promise<void>;
+  insertReport(row: ReportRow): Promise<void>;
 }

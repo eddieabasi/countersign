@@ -1,4 +1,12 @@
-import type { AgentRow, ApiKeyRow, MerchantRow, NewMerchant, SessionRow, Store } from './types.ts';
+import type {
+  AgentRow,
+  ApiKeyRow,
+  MerchantRow,
+  NewMerchant,
+  ReportRow,
+  SessionRow,
+  Store,
+} from './types.ts';
 
 /** In-memory store for unit tests and for running the service without Postgres. */
 export class MemoryStore implements Store {
@@ -6,6 +14,7 @@ export class MemoryStore implements Store {
   readonly merchants = new Map<string, MerchantRow>();
   readonly agents = new Map<string, AgentRow>();
   readonly apiKeys: ApiKeyRow[] = [];
+  readonly reports: ReportRow[] = [];
 
   insertSession(row: SessionRow): Promise<void> {
     this.sessions.set(row.id, { ...row });
@@ -96,6 +105,11 @@ export class MemoryStore implements Store {
 
   insertApiKey(row: ApiKeyRow): Promise<void> {
     this.apiKeys.push({ ...row });
+    return Promise.resolve();
+  }
+
+  insertReport(row: ReportRow): Promise<void> {
+    this.reports.push({ ...row });
     return Promise.resolve();
   }
 }

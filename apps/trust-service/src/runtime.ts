@@ -8,12 +8,14 @@ import type { Store } from './db/types.ts';
 import { createOnboardingCrypto } from './onboarding/crypto.ts';
 import type { OnboardingDeps } from './onboarding/routes.ts';
 import { createRegistrySource } from './registry/source.ts';
+import { noopCache, type VerdictCache } from './verify/verdict.ts';
 
 export type HealthState = 'up' | 'down' | 'unconfigured';
 
 export type Runtime = OnboardingDeps & {
   postgres: () => Promise<HealthState>;
   redis: () => Promise<HealthState>;
+  cache: VerdictCache;
 };
 
 export function createRuntime(cfg: Config): Runtime {
@@ -42,6 +44,7 @@ export function createRuntime(cfg: Config): Runtime {
         return 'down';
       }
     },
+    cache: redis ? redisVerdictCache(redis) : noopCache,
   };
 }
 
@@ -52,6 +55,15 @@ function connectStore(url: string): { store: Store; ping: () => Promise<void> } 
     store: new DrizzleStore(db),
     ping: async () => {
       await sql`select 1`;
+    },
+  };
+}
+
+function redisVerdictCache(redis: Redis): VerdictCache {
+  return {
+    get: (key) => redis.get(key),
+    set: async (key, value, ttlSeconds) => {
+      await redis.set(key, value, 'EX', ttlSeconds);
     },
   };
 }

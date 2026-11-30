@@ -182,7 +182,9 @@ describe('POST /agents', () => {
     expect(body.apiKey.startsWith('cs_test_')).toBe(true);
     expect(body.verifyUrl).toBe(`http://localhost:3000/verify/${BADGE}`);
     expect(body.widgetSnippet).toContain(`data-badge="${BADGE}"`);
+    expect(body.widgetSnippet).toContain('data-channel="web"');
     expect(body.widgetSnippet).toContain('data-channels="web,email"');
+    expect(body.widgetSnippet).toContain('data-trust="http://localhost:4000"');
     expect(store.apiKeys[0]?.keyHash).toBe(sha256Hex(body.apiKey));
     expect(store.apiKeys[0]?.keyHash).not.toContain(body.apiKey);
 

@@ -15,11 +15,11 @@ Concordium's Agent Registry (CIS-8004) and zero-knowledge identity layer, **test
 ## Layout
 
 ```
-apps/web            Next.js — Merchant Console (`/console`); public Verify page is Phase 2
+apps/web            Next.js — Merchant Console (`/console`) and public Verify page (`/verify/:badge`)
 apps/trust-service  Fastify — Verify API, MCP server, proofs, receipts (@concordium/web-sdk)
 apps/seller-agent   Reference sales agent (Phase 3)
 packages/shared     Verdict types, zod schemas, Concordium constants
-packages/widget     Embeddable verify widget (Phase 2)
+packages/widget     Embeddable verify widget, served at `/widget.js`
 infra/              docker-compose: Postgres + Redis
 ```
 
@@ -40,3 +40,11 @@ pnpm test:e2e                  # Playwright onboarding smoke (needs Chromium)
 
 Phase 0 spikes against testnet are described in `docs/DECISIONS.md` (`pnpm spike:registry`,
 `pnpm spike:proof`, `pnpm spike:anchor`).
+
+A public check is `GET http://localhost:4000/verify/<badge>?channel=web` (HTTP 200 with a verdict
+either way). The page is `/verify/<badge>`. Buyer agents call the `verify_agent` tool at
+`POST /mcp`. After changing the widget, rebuild the file the console hands out:
+
+```bash
+pnpm --filter @countersign/widget build   # writes apps/web/public/widget.js
+```

@@ -3,11 +3,15 @@ import Fastify, { type FastifyInstance } from 'fastify';
 import { VERDICT_SCOPE } from '@countersign/shared';
 import type { Config } from './config.ts';
 import { registerOnboardingRoutes, type OnboardingDeps } from './onboarding/routes.ts';
+import { registerMcpRoutes } from './verify/mcp.ts';
+import { registerVerifyRoutes } from './verify/routes.ts';
+import { noopCache, type VerdictCache } from './verify/verdict.ts';
 import type { HealthState } from './runtime.ts';
 
 export type ServerDeps = OnboardingDeps & {
   postgres: () => Promise<HealthState>;
   redis: () => Promise<HealthState>;
+  cache: VerdictCache;
 };
 
 function unconfigured(): Promise<HealthState> {
@@ -21,6 +25,7 @@ const emptyDeps = (): ServerDeps => ({
   fetchCard: () => Promise.resolve({ ok: false, error: 'no card fetcher' }),
   postgres: unconfigured,
   redis: unconfigured,
+  cache: noopCache,
 });
 
 export async function buildServer(
@@ -33,11 +38,10 @@ export async function buildServer(
     bodyLimit: 256 * 1024,
   });
 
-  const origins = Array.from(
-    new Set([cfg.PUBLIC_APP_URL, 'http://localhost:3000', 'http://127.0.0.1:3000']),
-  );
+  // Reflect the caller's origin. The widget runs on merchant sites, which are not known ahead.
+  // Writes still require the console bearer token.
   await app.register(cors, {
-    origin: origins,
+    origin: true,
     methods: ['GET', 'POST', 'OPTIONS'],
     allowedHeaders: ['content-type', 'authorization', 'accept'],
   });
@@ -60,5 +64,7 @@ export async function buildServer(
   });
 
   registerOnboardingRoutes(app, cfg, resolved);
+  registerVerifyRoutes(app, cfg, resolved);
+  registerMcpRoutes(app, cfg, resolved);
   return app;
 }

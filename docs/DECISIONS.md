@@ -4,6 +4,37 @@ Running record of what was verified, what changed from `CLAUDE.md`, and why. New
 
 ---
 
+## Phase 2 — Verify layer (code landed 2026-11-30)
+
+### Checklist
+
+- [x] `decideVerdict` fails closed for every reason in `VERDICT_REASONS`
+- [x] `GET /verify/:badge` returns HTTP 200 and a verdict, including `NOT_VERIFIED`
+- [x] Redis cache (badge + channel), short TTL; `registry_unavailable` is not cached
+- [x] Public Verify page (`/verify/:badge`) with merchant, channels, scope line, and plain-language reasons
+- [x] Embeddable widget with the presenting channel bound (`data-channel`), served at `/widget.js`
+- [x] `POST /mcp` tool `verify_agent` (stateless JSON-RPC). `create_receipt` / `get_receipt` stay Phase 3
+- [x] `POST /reports` opens a report and does not change agent standing
+- [x] Vitest for every fail-closed reason; Playwright for the page, the mismatch copy, the widget, and a phone width
+- [ ] Live Redis round-trip — not run here (no Docker). The cache adapter is the same client `/healthz` pings
+
+### Decisions added in Phase 2
+
+- **D17 — The public verdict is not the link-time inspection.** `inspectAgent` still checks that the connecting wallet owns the badge. `GET /verify` does not. The stored link is the association. Chain status `Revoked` is reason `revoked`. Countersign `agent.status` of `suspended` or `revoked` is reason `suspended`.
+- **D18 — Unknown is `registry_unavailable`, including our own store.** A missing chain record is `not_found` and does not need Postgres. If the chain record exists and the standing store is unset or throws, the verdict is `NOT_VERIFIED` with `registry_unavailable`, not `not_linked` (we never looked). Card bytes are still hashed locally.
+- **D19 — HTTP 200 for both verdicts.** Clients must not treat a 5xx as "maybe verified". Merchant and agent are included on a failed verdict when they were loaded, so a clone can be shown next to the channels the business actually registered. They are omitted when unknown.
+- **D20 — Cache the decision, not the outage.** Key `verdict:v1:<badge>:<channel>`, TTL `VERDICT_CACHE_TTL_SECONDS` (default 30). A cache read or write failure does not fail the request. Values are re-parsed with `VerdictSchema`. `registry_unavailable` is not stored.
+- **D21 — A channel check runs only when a channel is passed.** Omitted channel does not fail. An unknown channel name is `channel_mismatch`. The widget sends `data-channel` (the channel it is embedded on). `data-channels` remains the registered list, for the snippet the merchant copies.
+- **D22 — Reports do not auto-suspend.** `POST /reports` inserts `status = open` against a linked agent. Unknown badge is 404. Griefing one report must not flip the verdict. Standing stays `agent.status`.
+- **D23 — Our MCP is a small JSON-RPC endpoint, not the Concordium registry MCP and not the SDK.** `@modelcontextprotocol/sdk` 1.32.2 is the v1 maintenance line; the current SDK is split into `@modelcontextprotocol/server` and `@modelcontextprotocol/client` with a renamed Node transport. Fastify already owns HTTP, and Phase 2 has one tool. `POST /mcp` speaks JSON-RPC 2.0, protocol `2025-11-25`, JSON responses (not SSE). `GET /mcp` is 405. Notifications (no `id`) are 202. Unknown methods are `-32601`. Unknown tools are `isError`. `verify_agent` is public, like `GET /verify`. No bearer token.
+- **D24 — CORS reflects the caller.** The widget runs on merchant origins we cannot list. `@fastify/cors` uses `origin: true`. Console writes still require the session bearer token.
+- **D25 — `/widget.js` is a committed browser bundle.** `dist/` is gitignored, and `next dev` does not run the package build, so Playwright and deploys need the file in `apps/web/public/`. Source of truth is `packages/widget/src/embed.ts`. `pnpm --filter @countersign/widget build` (esbuild 0.28.2) rewrites the public file. A unit test fails if the shipped file drops the scope line. The bundle imports `@countersign/shared/reason-copy` and `@countersign/shared/scope` so it does not pull zod.
+- **D26 — Card fetch refuses non-public hosts.** `fetchCardSha256` stays HTTPS, no redirects, size-capped. Before connecting it resolves the host and returns not-ok (so the verdict is `card_unavailable`) when the name is local or any address is loopback, private, link-local, CGNAT or IPv4-mapped private. The connection is still made by hostname, so a DNS change between the check and the fetch is possible; the check blocks the straightforward case.
+
+`create_receipt` and `get_receipt` are not registered. x402 checkout is Phase 3.
+
+---
+
 ## Phase 1 — Merchant onboarding (code landed 2026-11-30)
 
 Status: **console and trust-service routes implemented.** A real wallet presentation has still not been verified on testnet (the spike left that for the first console run), and `CONCORDIUM_INTEGRATION=1` was not executed from this environment because gRPC port 20000 is blocked here (B1) and the anchor export is not on this machine.
@@ -24,7 +55,7 @@ WalletConnect is a separate session from the Browser Wallet connector, owned by 
 - **D15 — `GET /healthz` is ready only when Postgres and Redis both answer.** Missing configuration is `unconfigured` and HTTP 503. The process still starts so the misconfiguration is visible.
 - **D16 — Demo wallet is not a bypass.** `NEXT_PUBLIC_ALLOW_DEMO_WALLET=1` shows a button that fills a public testnet address so Playwright can walk the console. The trust service still runs `verifyWithNode` on whatever presentation it is given. The button is off unless the env var is set.
 
-`receipt` and `report` tables are created with the Phase 1 migration and are not written yet. LEI verification is not implemented; onboarding always records `verification_method = individual`.
+`receipt` is created with the Phase 1 migration and is not written yet. `report` is written by `POST /reports` (Phase 2). LEI verification is not implemented; onboarding always records `verification_method = individual`.
 
 ---
 

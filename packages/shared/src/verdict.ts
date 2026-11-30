@@ -1,8 +1,7 @@
 import { z } from 'zod';
+import { VERDICT_SCOPE } from './scope.ts';
 
-/** The plain-language scope line shown under every verdict. Never omit it. */
-export const VERDICT_SCOPE =
-  'Confirms an accountable verified entity stands behind this agent. Does not vouch for goods, prices or agent code.' as const;
+export { VERDICT_SCOPE };
 
 export const VERDICT_STATUSES = ['VERIFIED', 'NOT_VERIFIED'] as const;
 export type VerdictStatus = (typeof VERDICT_STATUSES)[number];
@@ -17,7 +16,7 @@ export type VerdictStatus = (typeof VERDICT_STATUSES)[number];
  * - suspended: Countersign suspended or revoked the agent (standing)
  * - not_linked: the agent is not linked to a verified Countersign merchant
  * - channel_mismatch: the presenting channel is not one the merchant registered
- * - registry_unavailable: chain/registry read failed — unknown is never shown as verified
+ * - registry_unavailable: a read required to verify failed (chain, or Countersign's own standing store) — unknown is never shown as verified
  * - invalid_badge: badge string could not be parsed
  */
 export const VERDICT_REASONS = [
