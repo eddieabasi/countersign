@@ -45,6 +45,19 @@ export type ApiKeyRow = {
   createdAt: Date;
 };
 
+export type ReceiptRow = {
+  id: string;
+  agentId: string;
+  buyerRefHash: string;
+  offer: { title: string; summary?: string };
+  price: string;
+  currency: string;
+  termsHash: string;
+  anchorTxHash: string | null;
+  paymentRef: string | null;
+  createdAt: Date;
+};
+
 export type ReportStatus = 'open' | 'dismissed' | 'confirmed';
 
 export type ReportRow = {
@@ -73,7 +86,13 @@ export interface Store {
   getMerchant(id: string): Promise<MerchantRow | null>;
   getSessionByTokenHash(hash: string): Promise<SessionRow | null>;
   getAgentByBadge(badgeId: string): Promise<AgentRow | null>;
+  getAgent(id: string): Promise<AgentRow | null>;
   insertAgent(row: AgentRow): Promise<void>;
   insertApiKey(row: ApiKeyRow): Promise<void>;
+  getApiKeyByHash(hash: string): Promise<ApiKeyRow | null>;
   insertReport(row: ReportRow): Promise<void>;
+  insertReceipt(row: ReceiptRow): Promise<void>;
+  getReceipt(id: string): Promise<ReceiptRow | null>;
+  /** Sets payment_ref once. False when the receipt is missing or already paid. */
+  setReceiptPayment(id: string, paymentRef: string): Promise<boolean>;
 }

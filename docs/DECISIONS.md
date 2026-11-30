@@ -4,6 +4,31 @@ Running record of what was verified, what changed from `CLAUDE.md`, and why. New
 
 ---
 
+## Phase 3 — Receipts and checkout (code landed 2026-11-30)
+
+### Checklist
+
+- [x] `POST /receipts` (API key) hashes the buyer reference, stores the offer, and anchors a `CSTR` RegisterData payload when the anchor export is configured
+- [x] `GET /receipts/:id` returns the receipt, merchant, badge and anchor status for a dispute
+- [x] `POST /receipts/:id/checkout` records one payment through `MockProtocolLevelLocks` and attaches an x402 requirement
+- [x] MCP tools `create_receipt` and `get_receipt` beside `verify_agent`
+- [x] Reference seller at `/shop` shares the verify link, creates a receipt, and checks out
+- [x] Receipt page `/receipts/:id`
+- [x] Vitest for hash, pending anchor, suspended agent, single checkout, and the x402 network
+- [x] Playwright: accept, pay, open the receipt, phone width
+- [ ] A live RegisterData for a receipt from this environment — no anchor export and no gRPC here. The spike transaction `08ea617b45ca8b19f1253386e465e65a1493713bf5d96449a94314e57859bdf1` remains the on-chain proof of the same encoding
+
+### Decisions added in Phase 3
+
+- **D27 — A receipt is stored even when the anchor account is absent.** `anchorStatus` is `anchored` only when `anchor_tx_hash` is set. The page says the anchor is pending otherwise. The hashed document matches the Phase 0 spike: id, badge, offer, price, currency, terms hash, buyer-ref hash, createdAt. Payment is applied later and is not inside the anchored hash.
+- **D28 — Buyer references are `sha256(salt:buyerRef)`.** The raw reference is not stored or returned. Salt is `BUYER_REF_HASH_SALT`.
+- **D29 — Escrow is `MockProtocolLevelLocks`.** Protocol-Level Locks are not live. Checkout holds nothing on-chain. The payment reference is `mock-protocol-level-locks:<escrow id>` so it cannot be read as a real lock. A second checkout returns `already_paid`.
+- **D30 — x402 settlement asset is USDR on testnet.** `@x402/concordium@2.30.0` (read 2026-11-30) exposes `CONCORDIUM_TESTNET_CAIP2` = `ccd:4221332d34e1694168c2a0c0b3fd0f27` and one default asset, `USDR`. `getDefaultAsset` throws for `EURQ`. Offers may still be priced in EURQ. The requirement's `network` is the testnet CAIP-2, `payTo` is the merchant wallet, and mainnet is never selected. This path does not submit a transfer.
+- **D31 — The reference seller is a scripted dialogue.** `/shop` quotes the verify link and calls `create_receipt`. It does not call an LLM. `ANTHROPIC_API_KEY` stays unused so the demo runs without it. With `NEXT_PUBLIC_ALLOW_DEMO_WALLET=1` the browser sends `NEXT_PUBLIC_DEMO_API_KEY` straight to the trust service (Playwright). Otherwise the Next route `/api/receipts` attaches `SELLER_API_KEY`.
+- **D32 — `create_receipt` requires the agent API key. `get_receipt` is public.** A suspended or revoked agent cannot create a receipt. The key is stored and compared as SHA-256.
+
+---
+
 ## Phase 2 — Verify layer (code landed 2026-11-30)
 
 ### Checklist

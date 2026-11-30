@@ -14,6 +14,7 @@
     "@concordium/browser-wallet-api-helpers": "3.3.0",
     "@concordium/verification-web-ui": "0.2.1",
     "@concordium/wallet-connectors": "0.9.0",
+    "@countersign/seller-agent": "workspace:*",
     "@countersign/shared": "workspace:*",
     "next": "16.4.6",
     "react": "19.3.1",

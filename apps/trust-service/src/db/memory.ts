@@ -3,6 +3,7 @@ import type {
   ApiKeyRow,
   MerchantRow,
   NewMerchant,
+  ReceiptRow,
   ReportRow,
   SessionRow,
   Store,
@@ -15,6 +16,7 @@ export class MemoryStore implements Store {
   readonly agents = new Map<string, AgentRow>();
   readonly apiKeys: ApiKeyRow[] = [];
   readonly reports: ReportRow[] = [];
+  readonly receipts = new Map<string, ReceiptRow>();
 
   insertSession(row: SessionRow): Promise<void> {
     this.sessions.set(row.id, { ...row });
@@ -88,6 +90,11 @@ export class MemoryStore implements Store {
     return Promise.resolve(row ? { ...row } : null);
   }
 
+  getAgent(id: string): Promise<AgentRow | null> {
+    const row = this.agents.get(id);
+    return Promise.resolve(row ? { ...row, channels: [...row.channels] } : null);
+  }
+
   getAgentByBadge(badgeId: string): Promise<AgentRow | null> {
     const row = [...this.agents.values()].find((a) => a.badgeId === badgeId);
     return Promise.resolve(row ? { ...row, channels: [...row.channels] } : null);
@@ -108,8 +115,35 @@ export class MemoryStore implements Store {
     return Promise.resolve();
   }
 
+  getApiKeyByHash(hash: string): Promise<ApiKeyRow | null> {
+    const row = this.apiKeys.find((key) => key.keyHash === hash);
+    return Promise.resolve(row ? { ...row } : null);
+  }
+
   insertReport(row: ReportRow): Promise<void> {
     this.reports.push({ ...row });
     return Promise.resolve();
+  }
+
+  insertReceipt(row: ReceiptRow): Promise<void> {
+    this.receipts.set(row.id, {
+      ...row,
+      offer: { ...row.offer },
+      anchorTxHash: row.anchorTxHash,
+      paymentRef: row.paymentRef,
+    });
+    return Promise.resolve();
+  }
+
+  getReceipt(id: string): Promise<ReceiptRow | null> {
+    const row = this.receipts.get(id);
+    return Promise.resolve(row ? { ...row, offer: { ...row.offer } } : null);
+  }
+
+  setReceiptPayment(id: string, paymentRef: string): Promise<boolean> {
+    const row = this.receipts.get(id);
+    if (!row || row.paymentRef) return Promise.resolve(false);
+    row.paymentRef = paymentRef;
+    return Promise.resolve(true);
   }
 }

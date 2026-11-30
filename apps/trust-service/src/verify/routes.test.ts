@@ -143,6 +143,8 @@ describe('POST /mcp', () => {
     });
     expect(listed.json().result.tools.map((tool: { name: string }) => tool.name)).toEqual([
       'verify_agent',
+      'create_receipt',
+      'get_receipt',
     ]);
     const called = await app.inject({
       method: 'POST',

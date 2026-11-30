@@ -53,6 +53,9 @@ importers:
       '@fastify/cors':
         specifier: 11.4.3
         version: 11.4.3
+      '@x402/concordium':
+        specifier: 2.30.0
+        version: 2.30.0(@protobuf-ts/runtime-rpc@2.11.1)(cbor2@1.12.0)
       drizzle-orm:
         specifier: 0.45.4
         version: 0.45.4(postgres@4.2.0)
@@ -80,6 +83,9 @@ importers:
       '@concordium/wallet-connectors':
         specifier: 0.9.0
         version: 0.9.0(@concordium/web-sdk@12.0.2(@protobuf-ts/runtime-rpc@2.11.1)(cbor2@1.12.0))(@protobuf-ts/runtime-rpc@2.11.1)(@types/react@19.3.0)(@walletconnect/types@2.26.1)(react@19.3.1)(typescript@6.0.3)(zod@4.6.7)
+      '@countersign/seller-agent':
+        specifier: workspace:*
+        version: link:../seller-agent
       '@countersign/shared':
         specifier: workspace:*
         version: link:../../packages/shared
@@ -1064,6 +1070,12 @@ packages:
 
   '@walletconnect/window-metadata@1.0.1':
     resolution: {integrity: sha512-9koTqyGrM2cqFRW517BPY/iEtUDx2r1+Pwwu5m7sJ7ka79wi3EyqhqcICk/yDmv6jAS1rjKgTKXlEhanYjijcA==}
+
+  '@x402/concordium@2.30.0':
+    resolution: {integrity: sha512-FbDFSztoCf3X5eYy9UiEMVVt0PhgAhyhqXhBMiFeRKPM5Ya4EQE7gRdzBYSO70W+WHgUVVOrvAc6Wb749Wiacw==}
+
+  '@x402/core@2.30.0':
+    resolution: {integrity: sha512-gvMxCum2QlNI6jI/3NL1jdrmOgtX9sWEWxSIOmeI67/5ndOJvYOtP7JZLSO8o8af+O+A+Vhhjza1NCda0yVppg==}
 
   abitype@1.3.0:
     resolution: {integrity: sha512-fk6Te+bojIFrMvMZrnOO+SxCB+RUksTGOzq/60ZRvs1L+BVzvi2bqt9L3W/17ZLdZsyM1FuYf65P5nlmoiH1Bg==}
@@ -3424,6 +3436,18 @@ snapshots:
     dependencies:
       '@walletconnect/window-getters': 1.0.1
       tslib: 1.14.1
+
+  '@x402/concordium@2.30.0(@protobuf-ts/runtime-rpc@2.11.1)(cbor2@1.12.0)':
+    dependencies:
+      '@concordium/web-sdk': 12.0.2(@protobuf-ts/runtime-rpc@2.11.1)(cbor2@1.12.0)
+      '@x402/core': 2.30.0
+    transitivePeerDependencies:
+      - '@protobuf-ts/runtime-rpc'
+      - cbor2
+
+  '@x402/core@2.30.0':
+    dependencies:
+      zod: 4.6.7
 
   abitype@1.3.0(typescript@6.0.3)(zod@4.6.7):
     optionalDependencies:

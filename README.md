@@ -17,7 +17,7 @@ Concordium's Agent Registry (CIS-8004) and zero-knowledge identity layer, **test
 ```
 apps/web            Next.js — Merchant Console (`/console`) and public Verify page (`/verify/:badge`)
 apps/trust-service  Fastify — Verify API, MCP server, proofs, receipts (@concordium/web-sdk)
-apps/seller-agent   Reference sales agent (Phase 3)
+apps/seller-agent   Reference seller dialogue, used by the web shop at `/shop`
 packages/shared     Verdict types, zod schemas, Concordium constants
 packages/widget     Embeddable verify widget, served at `/widget.js`
 infra/              docker-compose: Postgres + Redis
@@ -48,3 +48,7 @@ either way). The page is `/verify/<badge>`. Buyer agents call the `verify_agent`
 ```bash
 pnpm --filter @countersign/widget build   # writes apps/web/public/widget.js
 ```
+
+The reference seller is [http://localhost:3000/shop](http://localhost:3000/shop). Accepting an offer
+calls `POST /receipts`. Paying records a mock Protocol-Level Locks reference and an x402 requirement
+for testnet USDR. The dispute page is `/receipts/<id>`.

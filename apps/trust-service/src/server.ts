@@ -3,6 +3,9 @@ import Fastify, { type FastifyInstance } from 'fastify';
 import { VERDICT_SCOPE } from '@countersign/shared';
 import type { Config } from './config.ts';
 import { registerOnboardingRoutes, type OnboardingDeps } from './onboarding/routes.ts';
+import { MockProtocolLevelLocks } from './payments/mock-escrow.ts';
+import type { ReceiptAnchorer } from './receipts/anchorer.ts';
+import { registerReceiptRoutes } from './receipts/routes.ts';
 import { registerMcpRoutes } from './verify/mcp.ts';
 import { registerVerifyRoutes } from './verify/routes.ts';
 import { noopCache, type VerdictCache } from './verify/verdict.ts';
@@ -12,6 +15,8 @@ export type ServerDeps = OnboardingDeps & {
   postgres: () => Promise<HealthState>;
   redis: () => Promise<HealthState>;
   cache: VerdictCache;
+  anchorer: ReceiptAnchorer | null;
+  escrow: MockProtocolLevelLocks;
 };
 
 function unconfigured(): Promise<HealthState> {
@@ -26,6 +31,8 @@ const emptyDeps = (): ServerDeps => ({
   postgres: unconfigured,
   redis: unconfigured,
   cache: noopCache,
+  anchorer: null,
+  escrow: new MockProtocolLevelLocks(),
 });
 
 export async function buildServer(
@@ -65,6 +72,7 @@ export async function buildServer(
 
   registerOnboardingRoutes(app, cfg, resolved);
   registerVerifyRoutes(app, cfg, resolved);
+  registerReceiptRoutes(app, cfg, resolved);
   registerMcpRoutes(app, cfg, resolved);
   return app;
 }

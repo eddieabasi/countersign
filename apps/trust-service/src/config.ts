@@ -29,6 +29,7 @@ const ConfigSchema = z.object({
   DATABASE_URL: z.string().optional(),
   REDIS_URL: z.string().optional(),
   VERDICT_CACHE_TTL_SECONDS: z.coerce.number().int().positive().default(30),
+  BUYER_REF_HASH_SALT: z.string().min(8).default('countersign-dev-salt'),
   PROOF_SESSION_TTL_SECONDS: z.coerce.number().int().positive().default(900),
   CONSOLE_TOKEN_TTL_SECONDS: z.coerce
     .number()

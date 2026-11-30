@@ -1,11 +1,12 @@
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
-import { agent, apiKey, merchant, report, verificationSession } from './schema.ts';
+import { agent, apiKey, merchant, receipt, report, verificationSession } from './schema.ts';
 import type {
   AgentRow,
   ApiKeyRow,
   MerchantRow,
   NewMerchant,
+  ReceiptRow,
   ReportRow,
   SessionRow,
   SessionStatus,
@@ -139,6 +140,11 @@ export class DrizzleStore implements Store {
     return row ? asSession(row) : null;
   }
 
+  async getAgent(id: string): Promise<AgentRow | null> {
+    const [row] = await this.db.select().from(agent).where(eq(agent.id, id)).limit(1);
+    return row ? asAgent(row) : null;
+  }
+
   async getAgentByBadge(badgeId: string): Promise<AgentRow | null> {
     const [row] = await this.db.select().from(agent).where(eq(agent.badgeId, badgeId)).limit(1);
     return row ? asAgent(row) : null;
@@ -154,6 +160,31 @@ export class DrizzleStore implements Store {
 
   async insertReport(row: ReportRow): Promise<void> {
     await this.db.insert(report).values(row);
+  }
+
+  async getApiKeyByHash(hash: string): Promise<ApiKeyRow | null> {
+    const [row] = await this.db.select().from(apiKey).where(eq(apiKey.keyHash, hash)).limit(1);
+    return row ?? null;
+  }
+
+  async insertReceipt(row: ReceiptRow): Promise<void> {
+    await this.db.insert(receipt).values(row);
+  }
+
+  async getReceipt(id: string): Promise<ReceiptRow | null> {
+    const [row] = await this.db.select().from(receipt).where(eq(receipt.id, id)).limit(1);
+    if (!row) return null;
+    const offer = row.offer as ReceiptRow['offer'];
+    return { ...row, offer };
+  }
+
+  async setReceiptPayment(id: string, paymentRef: string): Promise<boolean> {
+    const updated = await this.db
+      .update(receipt)
+      .set({ paymentRef })
+      .where(and(eq(receipt.id, id), isNull(receipt.paymentRef)))
+      .returning({ id: receipt.id });
+    return updated.length > 0;
   }
 }
 

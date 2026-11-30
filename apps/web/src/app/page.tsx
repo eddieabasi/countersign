@@ -14,6 +14,9 @@ export default function Home() {
         <Link className="button" href="/console">
           Open the merchant console
         </Link>
+        <Link className="button secondary" href="/shop">
+          Talk to the reference seller
+        </Link>
       </p>
     </main>
   );
