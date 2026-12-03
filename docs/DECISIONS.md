@@ -4,9 +4,83 @@ Running record of what was verified, what changed from `CLAUDE.md`, and why. New
 
 ---
 
-## Phase 1 — Merchant onboarding (target: checkpoint 2026-11-22)
+## Phase 3 — Receipts and checkout (code landed 2026-11-30)
 
-Status: **plan only — awaiting sign-off.** See the bottom of this file for the checklist.
+### Checklist
+
+- [x] `POST /receipts` (API key) hashes the buyer reference, stores the offer, and anchors a `CSTR` RegisterData payload when the anchor export is configured
+- [x] `GET /receipts/:id` returns the receipt, merchant, badge and anchor status for a dispute
+- [x] `POST /receipts/:id/checkout` records one payment through `MockProtocolLevelLocks` and attaches an x402 requirement
+- [x] MCP tools `create_receipt` and `get_receipt` beside `verify_agent`
+- [x] Reference seller at `/shop` shares the verify link, creates a receipt, and checks out
+- [x] Receipt page `/receipts/:id`
+- [x] Vitest for hash, pending anchor, suspended agent, single checkout, and the x402 network
+- [x] Playwright: accept, pay, open the receipt, phone width
+- [ ] A live RegisterData for a receipt from this environment — no anchor export and no gRPC here. The spike transaction `08ea617b45ca8b19f1253386e465e65a1493713bf5d96449a94314e57859bdf1` remains the on-chain proof of the same encoding
+
+### Decisions added in Phase 3
+
+- **D27 — A receipt is stored even when the anchor account is absent.** `anchorStatus` is `anchored` only when `anchor_tx_hash` is set. The page says the anchor is pending otherwise. The hashed document matches the Phase 0 spike: id, badge, offer, price, currency, terms hash, buyer-ref hash, createdAt. Payment is applied later and is not inside the anchored hash.
+- **D28 — Buyer references are `sha256(salt:buyerRef)`.** The raw reference is not stored or returned. Salt is `BUYER_REF_HASH_SALT`.
+- **D29 — Escrow is `MockProtocolLevelLocks`.** Protocol-Level Locks are not live. Checkout holds nothing on-chain. The payment reference is `mock-protocol-level-locks:<escrow id>` so it cannot be read as a real lock. A second checkout returns `already_paid`.
+- **D30 — x402 settlement asset is USDR on testnet.** `@x402/concordium@2.30.0` (read 2026-11-30) exposes `CONCORDIUM_TESTNET_CAIP2` = `ccd:4221332d34e1694168c2a0c0b3fd0f27` and one default asset, `USDR`. `getDefaultAsset` throws for `EURQ`. Offers may still be priced in EURQ. The requirement's `network` is the testnet CAIP-2, `payTo` is the merchant wallet, and mainnet is never selected. This path does not submit a transfer.
+- **D31 — The reference seller is a scripted dialogue.** `/shop` quotes the verify link and calls `create_receipt`. It does not call an LLM. `ANTHROPIC_API_KEY` stays unused so the demo runs without it. With `NEXT_PUBLIC_ALLOW_DEMO_WALLET=1` the browser sends `NEXT_PUBLIC_DEMO_API_KEY` straight to the trust service (Playwright). Otherwise the Next route `/api/receipts` attaches `SELLER_API_KEY`.
+- **D32 — `create_receipt` requires the agent API key. `get_receipt` is public.** A suspended or revoked agent cannot create a receipt. The key is stored and compared as SHA-256.
+
+---
+
+## Phase 2 — Verify layer (code landed 2026-11-30)
+
+### Checklist
+
+- [x] `decideVerdict` fails closed for every reason in `VERDICT_REASONS`
+- [x] `GET /verify/:badge` returns HTTP 200 and a verdict, including `NOT_VERIFIED`
+- [x] Redis cache (badge + channel), short TTL; `registry_unavailable` is not cached
+- [x] Public Verify page (`/verify/:badge`) with merchant, channels, scope line, and plain-language reasons
+- [x] Embeddable widget with the presenting channel bound (`data-channel`), served at `/widget.js`
+- [x] `POST /mcp` tool `verify_agent` (stateless JSON-RPC). `create_receipt` / `get_receipt` stay Phase 3
+- [x] `POST /reports` opens a report and does not change agent standing
+- [x] Vitest for every fail-closed reason; Playwright for the page, the mismatch copy, the widget, and a phone width
+- [ ] Live Redis round-trip — not run here (no Docker). The cache adapter is the same client `/healthz` pings
+
+### Decisions added in Phase 2
+
+- **D17 — The public verdict is not the link-time inspection.** `inspectAgent` still checks that the connecting wallet owns the badge. `GET /verify` does not. The stored link is the association. Chain status `Revoked` is reason `revoked`. Countersign `agent.status` of `suspended` or `revoked` is reason `suspended`.
+- **D18 — Unknown is `registry_unavailable`, including our own store.** A missing chain record is `not_found` and does not need Postgres. If the chain record exists and the standing store is unset or throws, the verdict is `NOT_VERIFIED` with `registry_unavailable`, not `not_linked` (we never looked). Card bytes are still hashed locally.
+- **D19 — HTTP 200 for both verdicts.** Clients must not treat a 5xx as "maybe verified". Merchant and agent are included on a failed verdict when they were loaded, so a clone can be shown next to the channels the business actually registered. They are omitted when unknown.
+- **D20 — Cache the decision, not the outage.** Key `verdict:v1:<badge>:<channel>`, TTL `VERDICT_CACHE_TTL_SECONDS` (default 30). A cache read or write failure does not fail the request. Values are re-parsed with `VerdictSchema`. `registry_unavailable` is not stored.
+- **D21 — A channel check runs only when a channel is passed.** Omitted channel does not fail. An unknown channel name is `channel_mismatch`. The widget sends `data-channel` (the channel it is embedded on). `data-channels` remains the registered list, for the snippet the merchant copies.
+- **D22 — Reports do not auto-suspend.** `POST /reports` inserts `status = open` against a linked agent. Unknown badge is 404. Griefing one report must not flip the verdict. Standing stays `agent.status`.
+- **D23 — Our MCP is a small JSON-RPC endpoint, not the Concordium registry MCP and not the SDK.** `@modelcontextprotocol/sdk` 1.32.2 is the v1 maintenance line; the current SDK is split into `@modelcontextprotocol/server` and `@modelcontextprotocol/client` with a renamed Node transport. Fastify already owns HTTP, and Phase 2 has one tool. `POST /mcp` speaks JSON-RPC 2.0, protocol `2025-11-25`, JSON responses (not SSE). `GET /mcp` is 405. Notifications (no `id`) are 202. Unknown methods are `-32601`. Unknown tools are `isError`. `verify_agent` is public, like `GET /verify`. No bearer token.
+- **D24 — CORS reflects the caller.** The widget runs on merchant origins we cannot list. `@fastify/cors` uses `origin: true`. Console writes still require the session bearer token.
+- **D25 — `/widget.js` is a committed browser bundle.** `dist/` is gitignored, and `next dev` does not run the package build, so Playwright and deploys need the file in `apps/web/public/`. Source of truth is `packages/widget/src/embed.ts`. `pnpm --filter @countersign/widget build` (esbuild 0.28.2) rewrites the public file. A unit test fails if the shipped file drops the scope line. The bundle imports `@countersign/shared/reason-copy` and `@countersign/shared/scope` so it does not pull zod.
+- **D26 — Card fetch refuses non-public hosts.** `fetchCardSha256` stays HTTPS, no redirects, size-capped. Before connecting it resolves the host and returns not-ok (so the verdict is `card_unavailable`) when the name is local or any address is loopback, private, link-local, CGNAT or IPv4-mapped private. The connection is still made by hostname, so a DNS change between the check and the fetch is possible; the check blocks the straightforward case.
+
+`create_receipt` and `get_receipt` are not registered. x402 checkout is Phase 3.
+
+---
+
+## Phase 1 — Merchant onboarding (code landed 2026-11-30)
+
+Status: **console and trust-service routes implemented.** A real wallet presentation has still not been verified on testnet (the spike left that for the first console run), and `CONCORDIUM_INTEGRATION=1` was not executed from this environment because gRPC port 20000 is blocked here (B1) and the anchor export is not on this machine.
+
+### Confirmed package APIs (read 2026-11-30, versions unchanged from the pins above)
+
+- `@concordium/wallet-connectors@0.9.0` — `BrowserWalletConnector.create(delegate)` then `connect()`. The generic `WalletConnection` interface still has no V1 proof method. `BrowserWalletConnector.client` is the Browser Wallet `WalletApi`, and `requestVerifiablePresentationV1(request)` is on helpers **3.3.0** (added in 3.2.0). The connector's own dependency is `browser-wallet-api-helpers@3.3.0-alpha.0`, which has the same method. npm `latest` is now 0.10.0; we stayed on the pin.
+- `@concordium/verification-web-ui@0.2.1` — `new ConcordiumVerificationWebUI({ network: 'testnet', projectId, metadata })`, `renderUIModals()`, `sendPresentationRequest(request, topic)`. Events are `window` `CustomEvent`s named **`verification-web-ui-event`** with `detail: { type, data }` (`session_approved`, `presentation_received`, `error`). The README's event name (`@concordium/verification-web-ui-event`) and the d.ts example (`concordium-verification-event`) do not match the published bundle. `sendPresentationRequest` is typed as `{ challenge, credentialSubject }` but the implementation spreads that object into WalletConnect params for `request_verifiable_presentation_v1` and falls back to the v0 method. The console passes the anchored `ConcordiumVerificationRequestV1` JSON, which is what the wallet needs. The package's own `engines` field says Node `>=24`; we load it only in the browser (Next on Node 22).
+- `@concordium/browser-wallet-api-helpers@3.3.0` — `requestVerifiablePresentationV1(request): Promise<VerifiablePresentationV1>`.
+
+WalletConnect is a separate session from the Browser Wallet connector, owned by verification-web-ui, so we do not also construct `WalletConnectConnector` (that would open a second sign client). Browser Wallet connect and its proof call go through wallet-connectors.
+
+### Decisions added in Phase 1
+
+- **D12 — Account ownership includes aliases.** `AccountAddress.equals` does not treat aliases as the same account. Linking uses `AccountAddress.isAlias`, which compares the 29-byte account id.
+- **D13 — Registry source is explicit.** `REGISTRY_SOURCE=chain` (default) reads CIS-8004 over gRPC. `REGISTRY_SOURCE=hosted` is the dev-only fallback for machines that cannot reach port 20000. A chain failure does not silently switch to the hosted service. Both paths fail closed, and the card hash is always computed by us from the card bytes, not taken from the hosted `hash_matches_on_chain` flag.
+- **D14 — Nothing from the presentation is stored except an allow-listed country code.** `proof-verify` keeps `countryOfResidence` when it is an ISO alpha-2 code. The presentation JSON, the audit-record body and the raw API key are not written. Session tokens and API keys are stored as SHA-256. The token from `proof-verify` is the bearer for `POST /agents`.
+- **D15 — `GET /healthz` is ready only when Postgres and Redis both answer.** Missing configuration is `unconfigured` and HTTP 503. The process still starts so the misconfiguration is visible.
+- **D16 — Demo wallet is not a bypass.** `NEXT_PUBLIC_ALLOW_DEMO_WALLET=1` shows a button that fills a public testnet address so Playwright can walk the console. The trust service still runs `verifyWithNode` on whatever presentation it is given. The button is off unless the env var is set.
+
+`receipt` is created with the Phase 1 migration and is not written yet. `report` is written by `POST /reports` (Phase 2). LEI verification is not implemented; onboarding always records `verification_method = individual`.
 
 ---
 
@@ -206,38 +280,40 @@ pnpm spike:anchor               # --dry-run to skip submission
 
 ---
 
-## Phase 1 plan — checklist (not started)
+## Phase 1 checklist
 
-Goal for 2026-11-22: a merchant connects a wallet, proves identity with a ZK proof, links a registered agent and gets a verify link, a widget snippet and an API key, end to end on testnet.
+Goal: a merchant connects a wallet, proves identity with a ZK proof, links a registered agent and gets a verify link, a widget snippet and an API key. The code path is in place. The live testnet walk still needs the prerequisites below.
 
 **Prerequisites (user)**
 
 - [x] Anchoring service account `.export` (B2), funded with Request CCD — `3k3MRAXGqgS8b6FCa2MjX5adcowmf1LhEnd8xfHT4J7Jnse3k4`
-- [ ] Reown (WalletConnect) project id
+- [ ] Reown (WalletConnect) project id — until then the Phone button stays disabled; Browser Wallet does not need it
 - [ ] A merchant persona wallet with a testnet identity (Browser Wallet or Concordium ID app) to produce real proofs
 - [ ] A place where gRPC works for integration runs (B1): a laptop, or an early container deploy
 
 **Trust service**
 
-- [ ] Drizzle schema + migrations: `merchant`, `agent`, `receipt`, `report` (as in the brief), plus `verification_session` (pending request JSON, nonce, expiry, status) and `api_key` (hashed)
-- [ ] Postgres + Redis wiring, `/healthz` checks both
-- [ ] `RegistrySource` interface: `chain` (gRPC, default) and `hosted` (dev-only fallback for B1), both fail closed
-- [ ] `POST /merchants/proof-request`: build claims → `createAndAnchor` → store session → return request JSON
-- [ ] `POST /merchants/proof-verify`: `verifyWithNode` → `VerificationAuditRecordV1.createAndAnchor` → store revealed attributes only + audit record ref → upsert merchant
-- [ ] `POST /agents`: parse badge → read registry → require Active + card hash match + **on-chain owner = merchant's verified account** → store channels → issue verify link, widget snippet, API key (shown once, stored hashed)
-- [ ] Unit tests: proof-verify outcome mapping, `/agents` ownership/status/hash rules (mocked registry)
+- [x] Drizzle schema + migration `apps/trust-service/src/db/sql/001_init.sql`: `merchant`, `agent`, `receipt`, `report`, `verification_session`, `api_key` (hashed). Apply with `pnpm db:migrate`
+- [x] Postgres + Redis wiring, `/healthz` checks both
+- [x] `RegistrySource`: `chain` (gRPC, default) and `hosted` (dev-only, `REGISTRY_SOURCE=hosted`), both fail closed
+- [x] `POST /merchants/proof-request`: claims → `createAndAnchor` → store session → return request JSON
+- [x] `POST /merchants/proof-verify`: nonce binding → `verifyWithNode` → `VerificationAuditRecordV1.createAndAnchor` → store country only + audit tx → upsert merchant → one-time session token
+- [x] `POST /agents`: bearer token → parse badge → registry checks (active, card hash, owner alias-aware) → channels → verify link, widget snippet, API key once
+- [x] `GET /registry/agents?badge=&wallet=` for the console's live checks (not the public verdict; that is Phase 2)
+- [x] Unit tests: proof outcome mapping, disclosed-attribute allow-list, `/agents` ownership/status/hash rules (mocked registry)
 
 **Web (Merchant Console)**
 
-- [ ] Read docs/types for `@concordium/wallet-connectors` 0.9.0 and `@concordium/verification-web-ui` 0.2.1 first; log the confirmed API here
-- [ ] `/console`: connect wallet (Browser Wallet + WalletConnect)
-- [ ] `/console/verify`: proof flow with `verification-web-ui` → trust service
-- [ ] `/console/agents/new`: paste a badge + choose channels (web chat, WhatsApp, Instagram, email, domain); show registry checks live
-- [ ] `/console/done`: verify link, widget `<script>` snippet, API key
-- [ ] Playwright smoke test for onboarding against a mocked trust service
+- [x] Read the 0.9.0 / 0.2.1 / 3.3.0 types and the published bundles; notes above
+- [x] `/console`: Browser Wallet (wallet-connectors) + WalletConnect (verification-web-ui). Demo account only when `NEXT_PUBLIC_ALLOW_DEMO_WALLET=1`
+- [x] `/console/verify`: anchor via the trust service, then `requestVerifiablePresentationV1` or `sendPresentationRequest`
+- [x] `/console/agents/new`: badge, channels (web, WhatsApp, Instagram, email, domain), live registry checks
+- [x] `/console/done`: verify link, widget snippet, API key (dismissable)
+- [x] Playwright smoke (`pnpm test:e2e`) against a mocked trust service, including a rejected proof and a 390px width
 
 **Integration**
 
-- [ ] `CONCORDIUM_INTEGRATION=1` test: proof-request anchors on testnet and `verifyAnchor` passes
-- [ ] Re-run spikes (a)-gRPC, (b), (c) on-chain and paste tx hashes here
-- [ ] Commit at checkpoint
+- [x] Test file `onboarding/crypto.integration.test.ts` runs only when `CONCORDIUM_INTEGRATION=1` (anchors a proof request, checks `verifyAnchor` via `createAndAnchor`)
+- [ ] That test has not been executed on a machine that can reach testnet gRPC. Run it from the laptop that ran the Phase 0 spikes and paste the tx hash here
+- [ ] Re-run spikes (a)-gRPC, (b) verify-with-a-real-presentation, (c) on-chain and paste any new tx hashes here
+- [x] Commit at the end of the phase (the 22 Nov checkpoint date had already passed)

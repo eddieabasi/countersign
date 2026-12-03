@@ -8,9 +8,13 @@
     ".": "./src/index.ts"
   },
   "scripts": {
+    "build": "esbuild src/embed.ts --bundle --format=iife --platform=browser --target=es2022 --legal-comments=none --outfile=../../apps/web/public/widget.js",
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
     "@countersign/shared": "workspace:*"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
   }
 }

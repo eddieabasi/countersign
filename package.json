@@ -22,7 +22,9 @@
     "spike": "pnpm --filter @countersign/trust-service spike",
     "spike:registry": "pnpm --filter @countersign/trust-service spike:registry",
     "spike:proof": "pnpm --filter @countersign/trust-service spike:proof",
-    "spike:anchor": "pnpm --filter @countersign/trust-service spike:anchor"
+    "spike:anchor": "pnpm --filter @countersign/trust-service spike:anchor",
+    "db:migrate": "pnpm --filter @countersign/trust-service db:migrate",
+    "test:e2e": "pnpm --filter @countersign/web test:e2e"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

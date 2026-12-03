@@ -7,3 +7,4 @@ playwright-report
 test-results
 docs/SPEC.md
 CLAUDE.md
+apps/web/public/widget.js

@@ -11,6 +11,7 @@ describe('config', () => {
     expect(cfg.CONCORDIUM_NETWORK).toBe('testnet');
     expect(cfg.CIS8004_CONTRACT_INDEX).toBe(12802);
     expect(cfg.CONCORDIUM_GRPC_TLS).toBe(true);
+    expect(cfg.REGISTRY_SOURCE).toBe('chain');
   });
 
   it('refuses mainnet', () => {
@@ -18,7 +19,7 @@ describe('config', () => {
   });
 
   it('resolves a relative key path from the repo root, not the package cwd (regression)', () => {
-    const pkgDir = fileURLToPath(new URL('..', import.meta.url)); // apps/trust-service/
+    const pkgDir = fileURLToPath(new URL('..', import.meta.url));
     const repoRoot = findRepoRoot(pkgDir);
     expect(repoRoot).toBe(resolve(pkgDir, '../..'));
     const cfg = loadConfig(
@@ -38,15 +39,32 @@ describe('config', () => {
 });
 
 describe('GET /healthz', () => {
-  it('reports network, registry and the scope line', async () => {
-    const app = buildServer(loadConfig({}));
+  it('is ready only when postgres and redis both answer', async () => {
+    const app = await buildServer(loadConfig({}), {
+      postgres: () => Promise.resolve('up'),
+      redis: () => Promise.resolve('up'),
+    });
     const res = await app.inject({ method: 'GET', url: '/healthz' });
     expect(res.statusCode).toBe(200);
     expect(res.json()).toMatchObject({
       ok: true,
       network: 'testnet',
-      registry: { cis8004: '12802,0', cis8: '12801,0' },
+      registry: { cis8004: '12802,0', cis8: '12801,0', source: 'chain' },
+      postgres: 'up',
+      redis: 'up',
       scope: VERDICT_SCOPE,
+    });
+    await app.close();
+  });
+
+  it('fails closed when a dependency is unconfigured', async () => {
+    const app = await buildServer(loadConfig({}));
+    const res = await app.inject({ method: 'GET', url: '/healthz' });
+    expect(res.statusCode).toBe(503);
+    expect(res.json()).toMatchObject({
+      ok: false,
+      postgres: 'unconfigured',
+      redis: 'unconfigured',
     });
     await app.close();
   });

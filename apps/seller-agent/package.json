@@ -3,7 +3,10 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Reference sales agent on web chat (Claude Agent SDK). Built in Phase 3.",
+  "exports": {
+    ".": "./src/dialogue.ts"
+  },
+  "description": "Reference sales agent on web chat. The demo dialogue runs without an LLM key and calls the trust service for receipts.",
   "scripts": {
     "dev": "tsx watch src/index.ts",
     "typecheck": "tsc -p tsconfig.json"
