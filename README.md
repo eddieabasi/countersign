@@ -34,6 +34,14 @@ fly deploy --config fly.web.toml --remote-only --ha=false --yes
 
 `BUYER_REF_HASH_SALT` and `DEMO_SELLER_API_KEY` are secrets on `countersign-trust`. The same key is `SELLER_API_KEY` on `countersign-web`. `fly mpg attach` sets `DATABASE_URL`. Do not commit those values.
 
+The anchor account is the same Browser Wallet `.export` used locally as `ANCHOR_WALLET_EXPORT_PATH`. On Fly it is the secret `ANCHOR_WALLET_EXPORT_B64`. Stage it, then redeploy the trust service so the new process decodes it. Do not commit the file.
+
+```bash
+fly secrets set --app countersign-trust --stage \
+  ANCHOR_WALLET_EXPORT_B64="$(base64 < ./secrets/anchor-account.export | tr -d '\n')"
+fly deploy --config fly.trust.toml --remote-only --ha=false --yes
+```
+
 ## Layout
 
 ```
