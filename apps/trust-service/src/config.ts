@@ -22,6 +22,8 @@ const ConfigSchema = z.object({
   /** `chain` reads CIS-8004 over gRPC. `hosted` is the dev fallback when gRPC is unreachable. */
   REGISTRY_SOURCE: z.enum(['chain', 'hosted']).default('chain'),
   ANCHOR_WALLET_EXPORT_PATH: z.string().min(1).optional(),
+  /** Base64 of a Browser Wallet `.export`. Fly secret. Materialized at startup, never logged. */
+  ANCHOR_WALLET_EXPORT_B64: z.string().min(1).optional(),
 
   TRUST_SERVICE_PORT: z.coerce.number().int().positive().default(4000),
   TRUST_SERVICE_PUBLIC_URL: z.url().default('http://localhost:4000'),
