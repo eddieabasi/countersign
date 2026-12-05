@@ -24,6 +24,7 @@
     "spike:proof": "pnpm --filter @countersign/trust-service spike:proof",
     "spike:anchor": "pnpm --filter @countersign/trust-service spike:anchor",
     "db:migrate": "pnpm --filter @countersign/trust-service db:migrate",
+    "db:seed": "pnpm --filter @countersign/trust-service db:seed",
     "test:e2e": "pnpm --filter @countersign/web test:e2e"
   },
   "devDependencies": {

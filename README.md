@@ -11,6 +11,28 @@ Concordium's Agent Registry (CIS-8004) and zero-knowledge identity layer, **test
 - Product spec: [`docs/SPEC.md`](docs/SPEC.md)
 - Build brief: [`CLAUDE.md`](CLAUDE.md)
 - Decisions, verified Concordium calls, phase checklists: [`docs/DECISIONS.md`](docs/DECISIONS.md)
+- Demo script: [`docs/DEMO.md`](docs/DEMO.md)
+
+## Public testnet demo
+
+|                          |                                                                               |
+| ------------------------ | ----------------------------------------------------------------------------- |
+| App                      | https://countersign-web.fly.dev                                               |
+| Trust API                | https://countersign-trust.fly.dev                                             |
+| Shop                     | https://countersign-web.fly.dev/shop                                          |
+| Verified check           | https://countersign-web.fly.dev/verify/JyP9YGLfHqYxwH3ktm562?channel=web      |
+| Clone (channel mismatch) | https://countersign-web.fly.dev/verify/JyP9YGLfHqYxwH3ktm562?channel=whatsapp |
+
+The reference seller is Concordium testnet fixture token 1000 (card name Bob, channel `web`). That link is seed data, not a ZK proof. Receipt anchors stay pending: the anchor account export is not on the server. Console proof requests return `anchor_unconfigured` until it is.
+
+Redeploy from this repo with `flyctl` authenticated (`FLY_API_TOKEN`):
+
+```bash
+fly deploy --config infra/fly/trust.fly.toml --dockerfile infra/fly/trust.Dockerfile --remote-only --yes
+fly deploy --config infra/fly/web.fly.toml --dockerfile infra/fly/web.Dockerfile --remote-only --yes
+```
+
+`BUYER_REF_HASH_SALT` and `DEMO_SELLER_API_KEY` are secrets on `countersign-trust`. The same key is `SELLER_API_KEY` on `countersign-web`. `fly mpg attach` sets `DATABASE_URL`. Do not commit those values.
 
 ## Layout
 
@@ -20,7 +42,7 @@ apps/trust-service  Fastify — Verify API, MCP server, proofs, receipts (@conco
 apps/seller-agent   Reference seller dialogue, used by the web shop at `/shop`
 packages/shared     Verdict types, zod schemas, Concordium constants
 packages/widget     Embeddable verify widget, served at `/widget.js`
-infra/              docker-compose: Postgres + Redis
+infra/              docker-compose for local Postgres and Redis; fly/ for the public demo
 ```
 
 ## Quick start

@@ -4,6 +4,25 @@ Running record of what was verified, what changed from `CLAUDE.md`, and why. New
 
 ---
 
+## Phase 4 — Public testnet demo on Fly (2026-12-05)
+
+### Checklist
+
+- [x] Seed the reference seller against testnet fixture token 1000
+- [x] Fly app `countersign-web` (console, verify, shop, receipts)
+- [x] Fly app `countersign-trust` (verify API, MCP, receipts) with Redis on the same machine
+- [x] Fly Managed Postgres (`countersign-db`, Postgres 16, Amsterdam)
+- [ ] Live RegisterData from the deployed service — no anchor export is mounted. Receipts stay `pending`
+- [ ] A real wallet presentation through the deployed console — `POST /merchants/proof-request` returns `anchor_unconfigured` until `ANCHOR_WALLET_EXPORT_PATH` is set
+
+### Decisions
+
+- **D33 — The public demo is two Fly apps plus managed Postgres.** Web is `https://countersign-web.fly.dev`. Trust is `https://countersign-trust.fly.dev`. Both are `shared` CPUs in `ams` (web 512 MB, trust 1 GB) with `min_machines_running = 1` so a visitor does not wait for a cold start. Redis is a local process in the trust image (`REDIS_URL=redis://127.0.0.1:6379`) because the cache is disposable. Postgres is Fly Managed Postgres, attached as `DATABASE_URL`. `REGISTRY_SOURCE=chain` so verdicts read CIS-8004 over gRPC from a network that can reach port 20000 (B1 does not apply on Fly). `NODE_OPTIONS=--dns-result-order=ipv4first` prefers an IPv4 node address.
+- **D34 — The shop is pre-linked to fixture token 1000, and that link is labelled as seed.** Badge `JyP9YGLfHqYxwH3ktm562`, card name Bob, owner `3TX4WjjGZmeKHTZwsp8J9ZLXRBRC3HCTMcHCwND73ctwRscJoU`, channel `web` only. `audit_record_ref` is `demo-seed:fixture-token-1000`, not a transaction hash. `DEMO_SEED=1` runs `seedDemoFixture` on boot; a second boot does not insert another row. The seller API key is `DEMO_SELLER_API_KEY` on the trust app and `SELLER_API_KEY` on the web app. Only the SHA-256 is stored. The key is not committed and not sent to the browser. `?channel=whatsapp` is the clone (channel mismatch). `NEXT_PUBLIC_ALLOW_DEMO_WALLET` stays `0`.
+- **D35 — `NEXT_PUBLIC_*` is set at image build time.** Fly build args on `countersign-web` set the trust origin, the app origin, the fixture badge, the stall name `Bob`, and `NEXT_PUBLIC_PUBLIC_DEMO=1`. The stall name defaults to `Ada Stall` when the variable is unset, which is what Playwright asserts.
+
+---
+
 ## Phase 3 — Receipts and checkout (code landed 2026-11-30)
 
 ### Checklist

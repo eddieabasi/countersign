@@ -11,7 +11,8 @@
     "spike:registry": "tsx --env-file-if-exists=../../.env scripts/spike/registry.ts",
     "spike:proof": "tsx --env-file-if-exists=../../.env scripts/spike/proof.ts",
     "spike:anchor": "tsx --env-file-if-exists=../../.env scripts/spike/anchor.ts",
-    "db:migrate": "tsx --env-file-if-exists=../../.env src/db/migrate.ts"
+    "db:migrate": "tsx --env-file-if-exists=../../.env src/db/migrate.ts",
+    "db:seed": "tsx --env-file-if-exists=../../.env src/db/seed-demo.ts"
   },
   "dependencies": {
     "@concordium/web-sdk": "12.0.2",

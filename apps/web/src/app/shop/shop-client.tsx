@@ -7,6 +7,7 @@ import { useState } from 'react';
 const trust = process.env.NEXT_PUBLIC_TRUST_SERVICE_URL ?? 'http://localhost:4000';
 const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000';
 const badge = process.env.NEXT_PUBLIC_DEMO_BADGE ?? 'JyP9YGLfHqYxwH3ktm562';
+const stall = process.env.NEXT_PUBLIC_DEMO_STALL_NAME ?? 'Ada Stall';
 const demo = process.env.NEXT_PUBLIC_ALLOW_DEMO_WALLET === '1';
 const demoKey = process.env.NEXT_PUBLIC_DEMO_API_KEY ?? '';
 
@@ -74,9 +75,9 @@ export function ShopClient() {
         <Link href="/">Countersign</Link>
         <span className="muted">Reference seller</span>
       </div>
-      <h1>Ada Stall</h1>
+      <h1>{stall}</h1>
       <section className="card">
-        <p>{sellerOpening('Ada Stall', verifyUrl)}</p>
+        <p>{sellerOpening(stall, verifyUrl)}</p>
         <p>
           <Link href={`/verify/${badge}?channel=web`}>Open the verify page</Link>
         </p>
