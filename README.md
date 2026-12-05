@@ -28,8 +28,8 @@ The reference seller is Concordium testnet fixture token 1000 (card name Bob, ch
 Redeploy from this repo with `flyctl` authenticated (`FLY_API_TOKEN`):
 
 ```bash
-fly deploy --config infra/fly/trust.fly.toml --dockerfile infra/fly/trust.Dockerfile --remote-only --yes
-fly deploy --config infra/fly/web.fly.toml --dockerfile infra/fly/web.Dockerfile --remote-only --yes
+fly deploy --config fly.trust.toml --remote-only --ha=false --yes
+fly deploy --config fly.web.toml --remote-only --ha=false --yes
 ```
 
 `BUYER_REF_HASH_SALT` and `DEMO_SELLER_API_KEY` are secrets on `countersign-trust`. The same key is `SELLER_API_KEY` on `countersign-web`. `fly mpg attach` sets `DATABASE_URL`. Do not commit those values.
