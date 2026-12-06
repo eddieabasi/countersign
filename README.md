@@ -23,7 +23,7 @@ Concordium's Agent Registry (CIS-8004) and zero-knowledge identity layer, **test
 | Verified check           | https://countersign-web.fly.dev/verify/JyP9YGLfHqYxwH3ktm562?channel=web      |
 | Clone (channel mismatch) | https://countersign-web.fly.dev/verify/JyP9YGLfHqYxwH3ktm562?channel=whatsapp |
 
-The reference seller is Concordium testnet fixture token 1000 (card name Bob, channel `web`). That link is seed data, not a ZK proof. Receipt anchors stay pending: the anchor account export is not on the server. Console proof requests return `anchor_unconfigured` until it is.
+The reference seller is Concordium testnet fixture token 1000 (card name Bob, channel `web`). That link is seed data, not a ZK proof. The trust service loads testnet anchor account `3k3MRAXGqgS8b6FCa2MjX5adcowmf1LhEnd8xfHT4J7Jnse3k4` from `ANCHOR_WALLET_EXPORT_B64`. Live receipt [rcpt_96199102f01d4963](https://countersign-web.fly.dev/receipts/rcpt_96199102f01d4963) is anchored: RegisterData [`310520aa112e78c8d82a1078f4b5cace643f6c13a2e8846ddfa530c3c6dc15cf`](https://ccdexplorer.io/testnet/transaction/310520aa112e78c8d82a1078f4b5cace643f6c13a2e8846ddfa530c3c6dc15cf), block 51,730,880. A console proof request is anchored: RegisterData [`c8d77fd5aac79a5c0807a8d60d970aa5fd93af7a031657277fe75755448aa1bc`](https://ccdexplorer.io/testnet/transaction/c8d77fd5aac79a5c0807a8d60d970aa5fd93af7a031657277fe75755448aa1bc), block 51,730,891. Checkout still uses `MockProtocolLevelLocks`. There is no LEI path. A full wallet presentation (`verifyWithNode` and a VAA) from the console has not been completed.
 
 Redeploy from this repo with `flyctl` authenticated (`FLY_API_TOKEN`):
 
@@ -34,12 +34,11 @@ fly deploy --config fly.web.toml --remote-only --ha=false --yes
 
 `BUYER_REF_HASH_SALT` and `DEMO_SELLER_API_KEY` are secrets on `countersign-trust`. The same key is `SELLER_API_KEY` on `countersign-web`. `fly mpg attach` sets `DATABASE_URL`. Do not commit those values.
 
-The anchor account is the same Browser Wallet `.export` used locally as `ANCHOR_WALLET_EXPORT_PATH`. On Fly it is the secret `ANCHOR_WALLET_EXPORT_B64`. Stage it, then redeploy the trust service so the new process decodes it. Do not commit the file.
+The anchor account is the same Browser Wallet `.export` used locally as `ANCHOR_WALLET_EXPORT_PATH`. On Fly it is the secret `ANCHOR_WALLET_EXPORT_B64`, already set on `countersign-trust`. A plain `fly secrets set` updates the running machine. Add `--stage` only when the new value should wait for the next trust deploy. Do not commit the file or print the export.
 
 ```bash
-fly secrets set --app countersign-trust --stage \
+fly secrets set --app countersign-trust \
   ANCHOR_WALLET_EXPORT_B64="$(base64 < ./secrets/anchor-account.export | tr -d '\n')"
-fly deploy --config fly.trust.toml --remote-only --ha=false --yes
 ```
 
 ## Layout
